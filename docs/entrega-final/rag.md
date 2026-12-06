@@ -1,7 +1,6 @@
 ---
 template: presentation.html
 hide:
-  - navigation
   - toc
 ---
 
