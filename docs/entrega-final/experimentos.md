@@ -61,6 +61,20 @@ As três rodadas apontam na mesma direção:
 - **O grafo de conhecimento piora** o recall nos dois modos e deixa mais lento. Por isso ficou implementado, mas **desligado** (`busca.grafo.ativo: false`).
 - **Perguntas de localização** ficam em até 50% na busca documental. Faz sentido: elas são respondidas pelo **inventário do mapa**, não pela busca nos documentos.
 
+## Resultados × metas de sucesso
+
+As metas foram registradas no gabarito **antes** das chamadas (`avaliacao/gabarito.json`, `metas_piloto`). Os números de produção vêm do acompanhamento automático (`fcte-campus-ci`).
+
+| Meta | Alvo | Resultado | Situação |
+|---|---:|---|:---:|
+| Hit@5 (evidência entre os 5 trechos) | ≥ 0,80 | 12/12 (Entrega 3); 88% no multiagente com a base atual | ✅ |
+| Fundamentação (fatos corroborados pela base) | ≥ 0,95 | 46/46 (100%) | ✅ |
+| Rastreabilidade das citações | 1,0 | 16/16 na avaliação; 1,0 na avaliação online em produção | ✅ |
+| Reconhecimento de ausência | 1,0 | 3/3 | ✅ |
+| Precisão dos trechos (respondíveis) | ≥ 0,50 | 28% antes do reranker | ❌ motivou o reranker e os experimentos de busca |
+
+**Limitações em produção:** a latência das perguntas com Gemini tem **p95 de ~30 s** (multiagente com várias chamadas e reranker na CPU), e perguntas coloquiais ainda recuperam menos que as formais (hit de 38% no conjunto coloquial do portão BM25). O custo ficou em US$ 0,0012 por pergunta.
+
 ## Decisões tomadas a partir dos números
 
 | Decisão | Evidência |

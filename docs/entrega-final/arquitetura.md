@@ -11,32 +11,39 @@ flowchart LR
   end
   subgraph RENDER[Render]
     ORQ["Orquestrador do Coleta<br/>FastAPI · /api/chat"]
+    VER["RAG light (reserva)<br/>BM25 sobre Supabase"]
   end
-  subgraph G09[RAG do Grupo 09 · FCTE Campus]
-    TUN["Túnel ngrok"] --> FULL["RAG completo<br/>notebook ou Mac<br/>E5 + BM25/RRF + reranker + multiagente"]
-    VER["RAG light · Vercel<br/>BM25 sobre Supabase"]
+  subgraph AZ[VM Azure · Grupo 09]
+    CAD["Caddy · HTTPS"] --> FULL["RAG completo · systemd<br/>E5 + BM25/RRF + reranker + multiagente"]
   end
   subgraph DADOS[Dados e serviços]
     SUP[(Supabase<br/>contas · grades · avaliações<br/>eventos_sigaa · índice light)]
     GEM[Gemini API]
-    DBX[Databricks<br/>MLflow]
-    RUMO[RUmo · Grupo 04]
-    SIG[SIGAA público]
+    DBX[Databricks · MLflow<br/>traces · custo · CI · drift]
+    RUMO[RUmo · Grupo 04<br/>VM Azure]
+    SIG[SIGAA]
+  end
+  subgraph GH[GitHub Actions]
+    CI["CI · testes, dados,<br/>portão de recuperação"] --> CD["CD · SSH restrito,<br/>rollback"]
+    MON["Saúde 30 min ·<br/>avaliação e drift semanais"]
   end
   PWA -->|HTTPS| ORQ
   PWA -->|login Google, RLS| SUP
-  ORQ -->|POST /perguntar · Bearer| TUN
-  ORQ -.->|se o túnel cair| VER
+  ORQ -->|POST /perguntar · Bearer| CAD
+  ORQ -.->|se a VM cair| VER
   ORQ --> RUMO
-  ORQ -->|a cada 3 h| SIG
+  ORQ -->|eventos a cada 3 h · grade e faltas com login| SIG
   ORQ --> SUP
   FULL --> GEM
   VER --> GEM
   VER --> SUP
-  FULL -->|traces| DBX
+  FULL -->|traces com tokens e custo| DBX
+  RUMO -->|traces| DBX
+  CD -->|deploy| FULL
+  MON --> DBX
 ```
 
-**Por que dois caminhos para o RAG?** O RAG completo usa modelos locais (E5 e reranker, ~940 MB) e roda melhor numa máquina nossa, exposta por túnel. Quando ela está desligada, o Coleta cai sozinho na **reserva light** no Vercel: mesma API e mesmo contrato, só com BM25 sobre o índice no Supabase.
+**Por que dois caminhos para o RAG?** O RAG completo usa modelos locais (E5 e reranker, ~940 MB) e precisa de uma máquina com memória: roda numa **VM do Azure** (`Standard_B2als_v2`, 2 vCPU e 4 GB), atrás do Caddy com HTTPS. Se ela cair, o Coleta passa sozinho para a **reserva light** no Render: mesma API e mesmo contrato, só com BM25 sobre o índice no Supabase. O caminho pelo notebook ou Mac com ngrok continua disponível para demonstrações.
 
 ## Os componentes e suas responsabilidades
 
@@ -44,11 +51,12 @@ flowchart LR
 |---|---|---|
 | **PWA Coleta FCTE** | Interface: mapa 3D (three.js) com rotas a pé, chat do guia, grade da semana, RU, eventos, perfil e pacotinho de pets. Funciona offline (service worker) | Navegador, servido pelo Render |
 | **Orquestrador (backend do Coleta)** | Recebe a pergunta, aplica regras (acolhimento, saudação), usa um **LLM roteador** para separar domínios, chama os RAGs, junta as partes e a fala do guia | Render (FastAPI) |
-| **RAG completo (FCTE Campus)** | Busca híbrida + reranker + multiagente + Gemini, com citações conferidas; leitura de grade (OCR + visão); traces | Notebook ou Mac + ngrok |
-| **RAG light (FCTE Campus)** | Mesmo código e contrato, perfil leve (BM25 + Supabase), reserva automática | Vercel (função Python) |
+| **RAG completo (FCTE Campus)** | Busca híbrida + reranker + multiagente + Gemini, com citações conferidas; leitura de grade (OCR + visão); traces com tokens e custo | VM Azure (systemd + Caddy), deploy pelo CD |
+| **RAG light (FCTE Campus)** | Mesmo código e contrato, perfil leve (BM25 + Supabase), reserva automática | Render (imagem Docker do perfil light) |
 | **Supabase** | Login Google, perfis, preferências, grades, avaliações, eventos publicados, histórico `eventos_sigaa` e o índice do perfil light | Nuvem (Postgres + RLS) |
-| **Databricks (MLflow)** | Traces de cada pergunta, rodadas de avaliação e experimentos comparáveis | Nuvem |
-| **RUmo (Grupo 04)** | RU (cardápio, preço, horários) e disciplinas, pelo mesmo contrato `/perguntar` | Render do Grupo 04 |
+| **Databricks (MLflow)** | Traces de cada pergunta (tempo, tokens, custo), rodadas de avaliação, experimentos, métricas do CI e detecção de drift, inclusive do RUmo | Nuvem |
+| **GitHub Actions** | CI com portão de qualidade da busca, CD na VM com rollback, alerta de saúde a cada 30 min, avaliação online e drift semanais | GitHub |
+| **RUmo (Grupo 04)** | RU (cardápio, preço, horários) e disciplinas, pelo mesmo contrato `/perguntar` | VM Azure do Grupo 04 (Docker + Caddy) |
 | **SIGAA (público)** | Eventos de extensão com inscrição aberta no campus Gama, lidos a cada 3 h | UnB |
 
 ## O contrato entre os sistemas
