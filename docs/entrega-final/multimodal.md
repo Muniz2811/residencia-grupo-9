@@ -39,4 +39,16 @@ flowchart LR
 
 ## Imagens no chat e nos eventos
 
-A busca do mapa tem uma **câmera**: fotografar um cartaz abre o fluxo de publicar evento. Ali a foto fica **só no aparelho**, como referência enquanto a pessoa preenche título, data e local; ela não é enviada nem lida por IA. Eventos de extensão também chegam sozinhos do **SIGAA** (lista pública), com link direto para a página do evento.
+A busca do mapa tem uma **câmera**. A pessoa diz o que fotografou, e a foto só vai à IA quando ela toca para ler. Antes de sair do aparelho para o Gemini, rostos e placas de carro são borrados; a foto não fica guardada e a localização não vai junto.
+
+| Foto | O que a IA devolve | Quem confirma |
+|---|---|---|
+| **Cartaz de evento** (`POST /api/eventos/ler-cartaz`) | título, data, horário, local, link `https` e temas da lista do app, com avisos (data passada, fim antes do início, pedido de pagamento) | a pessoa confere no formulário; o evento ainda passa pela moderação antes de aparecer |
+| **Placa de sala** (`POST /api/onde-estou`) | o texto das placas, ligado aos ambientes das plantas (prédio, andar, sala) | com um candidato só, o mapa abre na sala; com vários, a pessoa escolhe |
+| **Bandeja do RU** (`POST /api/ru/bandeja`) | quais itens **do cardápio do dia** aparecem e o tamanho da porção | vira sugestão de marcas na avaliação, que a pessoa edita |
+
+Em todos os casos a resposta passa por esquema Pydantic e por regras depois do modelo: nome fora do cardápio é descartado, tema fora da lista some, link sem `https` não entra. A sugestão da IA nunca vira fato confirmado sozinha.
+
+As **fotos da coleta**, depois de revisadas por uma pessoa, também alimentam o chat: “onde tem tomada?” responde com os pontos em que a foto revisada mostrava o objeto, e obras ou bloqueios fotografados nos últimos 30 dias geram aviso quando uma rota passa perto deles.
+
+Eventos de extensão também chegam sozinhos do **SIGAA** (lista pública), com link direto para a página do evento.
